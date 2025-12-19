@@ -1,0 +1,1293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>RSS Ticker</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+:root {
+--bg: #050608;
+--muted: rgba(255,255,255,0.65);
+--accent: #6fff86;
+--glass-alpha: 0.6; /* frosting opacity */
+--glass-blur: 22px; /* frosting blur */
+}
+* {
+box-sizing: border-box;
+}
+html, body {
+margin: 0;
+padding: 0;
+width: 100%;
+height: 100%;
+background: var(--bg);
+color: #fff;
+font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+body {
+display: flex;
+justify-content: center;
+align-items: center;
+}
+.shell {
+width: 100%;
+max-width: 1200px;
+height: 100vh;
+padding: 24px 32px;
+display: flex;
+flex-direction: column;
+justify-content: center;
+gap: 18px;
+}
+.header {
+display: flex;
+justify-content: space-between;
+align-items: baseline;
+gap: 8px;
+font-size: 12px;
+text-transform: uppercase;
+letter-spacing: 0.16em;
+color: var(--muted);
+opacity: 0.9;
+}
+.header-left {
+display: flex;
+align-items: center;
+gap: 8px;
+min-width: 0;
+}
+.dot {
+width: 8px;
+height: 8px;
+border-radius: 50%;
+background: var(--accent);
+box-shadow: 0 0 12px rgba(135,255,171,0.7);
+}
+.header-main {
+font-size: 12px;
+font-weight: 600;
+color: #fff;
+white-space: nowrap;
+}
+.header-meta {
+font-size: 11px;
+color: var(--muted);
+text-align: right;
+white-space: nowrap;
+display: flex;
+align-items: center;
+gap: 6px;
+}
+/* Clock pill */
+.clock-pill {
+display: inline-flex;
+align-items: center;
+justify-content: center;
+padding: 2px 10px;
+border-radius: 999px;
+border: 1px solid rgba(255,255,255,0.22);
+background: rgba(5,7,11,var(--glass-alpha));
+backdrop-filter: blur(12px);
+-webkit-backdrop-filter: blur(12px);
+font-size: 10px;
+letter-spacing: 0.12em;
+text-transform: uppercase;
+color: rgba(255,255,255,0.9);
+}
+/* --- Ticker pill --- */
+.ticker-shell {
+position: relative;
+border-radius: 30px;
+border: 1px solid rgba(255,255,255,0.22);
+background: rgba(8,11,16,var(--glass-alpha));
+backdrop-filter: blur(var(--glass-blur));
+-webkit-backdrop-filter: blur(var(--glass-blur));
+padding: 10px 14px 14px;
+overflow: hidden;
+display: flex;
+flex-direction: column;
+gap: 10px;
+box-shadow: 0 32px 80px rgba(0,0,0,0.75);
+}
+.ticker-mask {
+position: relative;
+overflow: hidden;
+width: 100%;
+padding: 16px 20px;
+}
+.ticker-track {
+display: flex;
+will-change: transform;
+backface-visibility: hidden;
+transform: translate3d(0,0,0);
+}
+.ticker-group {
+display: inline-flex;
+align-items: center;
+gap: 48px;
+white-space: nowrap;
+}
+.ticker-item {
+display: inline-flex;
+align-items: baseline;
+gap: 8px;
+font-size: 14px;
+line-height: 1.4;
+color: rgba(255,255,255,0.9);
+text-decoration: none;
+cursor: pointer;
+position: relative;
+}
+.ticker-item::before {
+content: "";
+width: 6px;
+height: 6px;
+border-radius: 999px;
+background: rgba(255,255,255,0.65);
+opacity: 0.9;
+flex: 0 0 auto;
+margin-right: 2px;
+}
+.ticker-source {
+font-size: 11px;
+text-transform: uppercase;
+letter-spacing: 0.14em;
+color: var(--muted);
+}
+.ticker-title {
+font-weight: 600;
+}
+.ticker-time {
+font-size: 12px;
+color: var(--muted);
+}
+.ticker-divider {
+font-size: 14px;
+opacity: 0.4;
+}
+.ticker-footer {
+display: flex;
+align-items: center;
+justify-content: space-between;
+gap: 12px;
+font-size: 11px;
+color: var(--muted);
+}
+.ticker-status-left {
+display: flex;
+align-items: center;
+gap: 8px;
+flex-wrap: wrap;
+}
+.ticker-status-right {
+display: flex;
+align-items: center;
+gap: 8px;
+flex-wrap: wrap;
+justify-content: flex-end;
+}
+.pill {
+padding: 2px 8px;
+border-radius: 999px;
+border: 1px solid rgba(255,255,255,0.2);
+font-size: 9px;
+text-transform: uppercase;
+letter-spacing: 0.14em;
+color: var(--muted);
+background: rgba(5,7,11,0.9);
+}
+.message {
+font-size: 11px;
+color: var(--muted);
+}
+/* Cog / configuration button */
+.config-button {
+width: 26px;
+height: 26px;
+border-radius: 999px;
+border: 1px solid rgba(255,255,255,0.25);
+background: transparent;
+display: inline-flex;
+align-items: center;
+justify-content: center;
+cursor: pointer;
+padding: 0;
+color: var(--muted);
+font-size: 15px;
+line-height: 1;
+}
+.config-button:hover {
+border-color: rgba(255,255,255,0.5);
+color: #fff;
+}
+/* Slider base styles (speed + frosting reuse) */
+.speed-control {
+display: flex;
+align-items: center;
+gap: 8px;
+min-width: 0;
+}
+.speed-label {
+font-size: 11px;
+text-transform: uppercase;
+letter-spacing: 0.12em;
+}
+.speed-range {
+-webkit-appearance: none;
+appearance: none;
+width: 130px;
+height: 4px;
+border-radius: 999px;
+background: rgba(255,255,255,0.18);
+outline: none;
+}
+.speed-range::-webkit-slider-thumb {
+-webkit-appearance: none;
+appearance: none;
+width: 14px;
+height: 14px;
+border-radius: 50%;
+border: 2px solid #111;
+background: var(--accent);
+box-shadow: 0 0 8px rgba(111,255,134,0.8);
+cursor: pointer;
+margin-top: -5px;
+}
+.speed-range::-moz-range-thumb {
+width: 14px;
+height: 14px;
+border-radius: 50%;
+border: 2px solid #111;
+background: var(--accent);
+box-shadow: 0 0 8px rgba(111,255,134,0.8);
+cursor: pointer;
+}
+.speed-caption {
+font-size: 10px;
+opacity: 0.9;
+white-space: nowrap;
+}
+/* Configuration panel */
+.sources-panel {
+margin-top: 10px;
+padding: 10px 12px 12px;
+border-radius: 16px;
+border: 1px solid rgba(255,255,255,0.12);
+background: #05070b;
+font-size: 11px;
+color: var(--muted);
+display: none;
+gap: 10px;
+flex-direction: column;
+}
+.sources-panel.visible {
+display: flex;
+}
+.sources-header {
+display: flex;
+justify-content: space-between;
+align-items: center;
+gap: 8px;
+}
+.sources-title {
+text-transform: uppercase;
+letter-spacing: 0.14em;
+font-size: 10px;
+}
+.sources-close {
+border: none;
+background: none;
+color: var(--muted);
+font-size: 11px;
+cursor: pointer;
+padding: 2px 4px;
+}
+.sources-close:hover {
+color: #fff;
+}
+.sources-row {
+display: flex;
+gap: 8px;
+align-items: center;
+}
+.sources-input {
+flex: 1;
+padding: 5px 8px;
+border-radius: 8px;
+border: 1px solid rgba(255,255,255,0.2);
+background: #020407;
+color: #fff;
+font-size: 11px;
+}
+.sources-input::placeholder {
+color: rgba(255,255,255,0.35);
+}
+.sources-add-btn {
+padding: 5px 10px;
+border-radius: 8px;
+border: 1px solid rgba(255,255,255,0.3);
+background: #0b1018;
+color: #fff;
+font-size: 11px;
+cursor: pointer;
+}
+.sources-add-btn:hover {
+border-color: var(--accent);
+}
+.sources-note {
+font-size: 10px;
+opacity: 0.75;
+}
+.sources-columns {
+display: flex;
+gap: 18px;
+flex-wrap: wrap;
+}
+.sources-column {
+min-width: 180px;
+flex: 1;
+}
+.sources-label {
+font-size: 10px;
+text-transform: uppercase;
+letter-spacing: 0.14em;
+margin-bottom: 4px;
+}
+.sources-list {
+list-style: none;
+margin: 0;
+padding: 0;
+font-size: 11px;
+}
+.sources-list li {
+display: flex;
+justify-content: space-between;
+align-items: center;
+gap: 6px;
+padding: 3px 0;
+}
+.sources-list label {
+display: flex;
+align-items: center;
+gap: 6px;
+cursor: pointer;
+flex: 1;
+}
+.sources-list input[type="checkbox"] {
+accent-color: var(--accent);
+}
+.sources-url {
+overflow: hidden;
+text-overflow: ellipsis;
+white-space: nowrap;
+}
+.sources-remove {
+border: none;
+background: none;
+color: rgba(255,255,255,0.55);
+cursor: pointer;
+font-size: 12px;
+padding: 0 2px;
+}
+.sources-remove:hover {
+color: #ff6b6b;
+}
+.sources-error {
+color: #ff6b6b;
+font-size: 10px;
+min-height: 1em;
+}
+.sources-apply-row {
+display: flex;
+justify-content: flex-end;
+margin-top: 4px;
+}
+.sources-apply-btn {
+padding: 5px 12px;
+border-radius: 999px;
+border: 1px solid rgba(255,255,255,0.4);
+background: #0b1018;
+color: #fff;
+font-size: 11px;
+text-transform: uppercase;
+letter-spacing: 0.14em;
+cursor: pointer;
+}
+.sources-apply-btn:hover {
+border-color: var(--accent);
+}
+/* Display + background controls */
+.display-row {
+display: flex;
+align-items: center;
+gap: 10px;
+margin-bottom: 4px;
+}
+.toggle {
+display: inline-flex;
+align-items: center;
+gap: 6px;
+cursor: pointer;
+font-size: 11px;
+}
+.toggle input[type="checkbox"] {
+width: 14px;
+height: 14px;
+accent-color: var(--accent);
+}
+.bg-swatch-row {
+display: flex;
+gap: 8px;
+flex-wrap: wrap;
+margin-bottom: 4px;
+}
+.bg-pill {
+border-radius: 999px;
+border: 1px solid rgba(255,255,255,0.25);
+background: rgba(5,7,11,0.85);
+padding: 4px 10px;
+font-size: 10px;
+text-transform: uppercase;
+letter-spacing: 0.12em;
+color: var(--muted);
+cursor: pointer;
+display: inline-flex;
+align-items: center;
+gap: 6px;
+}
+.bg-pill::before {
+content: "";
+width: 10px;
+height: 10px;
+border-radius: 50%;
+background: rgba(255,255,255,0.35);
+}
+.bg-pill[data-bg-mode="color"][data-bg-value="#050608"]::before {
+background: #050608;
+}
+.bg-pill[data-bg-mode="color"][data-bg-value="#101522"]::before {
+background: #101522;
+}
+.bg-pill.active {
+border-color: var(--accent);
+color: #fff;
+}
+#bg-file-input {
+font-size: 10px;
+color: var(--muted);
+}
+@media (max-width: 600px) {
+.shell {
+padding: 16px;
+height: 100vh;
+}
+.header {
+flex-direction: column;
+align-items: flex-start;
+}
+.header-meta {
+text-align: left;
+justify-content: flex-start;
+}
+.ticker-shell {
+border-radius: 22px;
+padding: 8px 10px 12px;
+}
+.ticker-mask {
+padding: 12px 14px;
+}
+.ticker-group {
+gap: 40px;
+}
+.ticker-item {
+font-size: 13px;
+}
+.ticker-time {
+display: none;
+}
+.speed-range {
+width: 110px;
+}
+}
+</style>
+</head>
+<body>
+<div class="shell">
+<div class="header">
+<div class="header-left">
+<div class="dot"></div>
+<div class="header-main" id="heading-label">
+RSS Ticker • Live Headlines
+</div>
+</div>
+<div class="header-meta">
+<span id="heading-meta">Loading…</span>
+<span id="clock-pill" class="clock-pill" style="display:none;">--:--</span>
+</div>
+</div>
+<div class="ticker-shell" id="ticker-shell">
+<div class="ticker-mask">
+<div class="ticker-track" id="ticker-track">
+<!-- groups injected here -->
+</div>
+</div>
+<div class="ticker-footer">
+<div class="ticker-status-left">
+<span class="pill">RSS</span>
+<span class="message" id="ticker-status-msg">Initializing ticker…</span>
+</div>
+<div class="ticker-status-right">
+<span class="message" id="ticker-meta-right">Hover to pause • Tap to open</span>
+<button
+class="config-button"
+id="config-button"
+aria-label="Configuration"
+title="Configuration"
+>
+&#9881;
+</button>
+</div>
+</div>
+</div>
+<!-- Configuration / Sources menu -->
+<div class="sources-panel" id="sources-panel">
+<div class="sources-header">
+<span class="sources-title">Configuration</span>
+<button class="sources-close" id="sources-close">Close</button>
+</div>
+<!-- Speed section -->
+<div class="sources-label">Ticker speed</div>
+<div class="speed-control">
+<span class="speed-label">Speed</span>
+<input
+id="speed-slider"
+class="speed-range"
+type="range"
+min="0"
+max="2"
+step="1"
+value="1"
+/>
+<span class="speed-caption" id="speed-caption">Slower</span>
+</div>
+<!-- Display section -->
+<div class="sources-label" style="margin-top:8px;">Display</div>
+<div class="display-row">
+<label class="toggle">
+<input type="checkbox" id="toggle-clock" />
+<span>Show clock</span>
+</label>
+</div>
+<!-- Frosting section -->
+<div class="sources-label" style="margin-top:4px;">Frosting</div>
+<div class="speed-control">
+<span class="speed-label">Frosting</span>
+<input
+id="glass-slider"
+class="speed-range"
+type="range"
+min="0"
+max="100"
+step="1"
+value="60"
+/>
+<span class="speed-caption" id="glass-caption">Medium</span>
+</div>
+<!-- Background section -->
+<div class="sources-label" style="margin-top:8px;">Background</div>
+<div class="bg-swatch-row">
+<button type="button" class="bg-pill" data-bg-mode="default">
+Default
+</button>
+<button
+type="button"
+class="bg-pill"
+data-bg-mode="color"
+data-bg-value="#050608"
+>
+Dark
+</button>
+<button
+type="button"
+class="bg-pill"
+data-bg-mode="color"
+data-bg-value="#101522"
+>
+Midnight
+</button>
+</div>
+<div class="sources-row">
+<input
+id="bg-image-input"
+class="sources-input"
+type="url"
+placeholder="Background image URL…"
+/>
+</div>
+<div class="sources-row" style="margin-top:4px;">
+<input
+id="bg-file-input"
+type="file"
+accept="image/*"
+/>
+</div>
+<!-- Sources section -->
+<div class="sources-label" style="margin-top:8px;">Sources</div>
+<div class="sources-row">
+<input
+id="custom-url-input"
+class="sources-input"
+type="url"
+placeholder="Add RSS or site URL…"
+/>
+<button class="sources-add-btn" id="add-url-btn">Add</button>
+</div>
+<div class="sources-error" id="sources-error"></div>
+<div class="sources-note">
+Background, frosting, clock, and source settings are stored locally in this browser.
+Uploaded images never leave your device (saved only in this browser’s storage).
+</div>
+<div class="sources-columns">
+<div class="sources-column">
+<div class="sources-label">Built‑in feeds</div>
+<ul class="sources-list" id="builtins-list"></ul>
+</div>
+<div class="sources-column">
+<div class="sources-label">Saved URLs</div>
+<ul class="sources-list" id="custom-list"></ul>
+</div>
+</div>
+<div class="sources-apply-row">
+<button class="sources-apply-btn" id="apply-sources-btn">
+Apply sources
+</button>
+</div>
+</div>
+</div>
+<script>
+// Built-in feeds
+const BUILTIN_FEEDS = [
+{
+id: "bbc",
+label: "BBC World",
+rss: "https://feeds.bbci.co.uk/news/world/rss.xml"
+},
+{
+id: "npr",
+label: "NPR News",
+rss: "https://feeds.npr.org/1001/rss.xml"
+},
+{
+id: "tc",
+label: "TechCrunch",
+rss: "https://techcrunch.com/feed/"
+}
+];
+const CUSTOM_STORAGE_KEY = "deckCustomFeedsV1";
+const ACTIVE_STORAGE_KEY = "deckActiveSourcesV1";
+const PREFS_STORAGE_KEY = "deckTickerPrefsV1";
+const toApiUrl = (rssUrl) =>
+"https://api.rss2json.com/v1/api.json?rss_url=" + encodeURIComponent(rssUrl);
+const headingMeta = document.getElementById("heading-meta");
+const tickerTrack = document.getElementById("ticker-track");
+const tickerShellEl = document.getElementById("ticker-shell");
+const tickerStatusMsg = document.getElementById("ticker-status-msg");
+const tickerMetaRight = document.getElementById("ticker-meta-right");
+const speedSlider = document.getElementById("speed-slider");
+const speedCaption = document.getElementById("speed-caption");
+const configButton = document.getElementById("config-button");
+const sourcesPanel = document.getElementById("sources-panel");
+const sourcesClose = document.getElementById("sources-close");
+const customUrlInput = document.getElementById("custom-url-input");
+const addUrlBtn = document.getElementById("add-url-btn");
+const sourcesErrorEl = document.getElementById("sources-error");
+const builtinsListEl = document.getElementById("builtins-list");
+const customListEl = document.getElementById("custom-list");
+const applySourcesBtn = document.getElementById("apply-sources-btn");
+const clockToggle = document.getElementById("toggle-clock");
+const bgImageInput = document.getElementById("bg-image-input");
+const bgFileInput = document.getElementById("bg-file-input");
+const bgPillButtons = Array.from(document.querySelectorAll(".bg-pill"));
+const clockEl = document.getElementById("clock-pill");
+let clockInterval = null;
+const glassSlider = document.getElementById("glass-slider");
+const glassCaption = document.getElementById("glass-caption");
+// Base physical speed in pixels per second (constant, independent of content width)
+const BASE_PIXEL_SPEED = 64;
+// Speeds: base * multiplier
+const speedMultipliers = [0.5, 0.6, 0.7]; // ~10–20% steps
+const speedLabels = ["Slowest (crawl)", "Slower", "Slow"];
+const tickerState = {
+offset: 0,
+baseSpeed: BASE_PIXEL_SPEED,
+speed: BASE_PIXEL_SPEED * speedMultipliers[1],
+lastTs: null,
+groupWidth: 0,
+running: false,
+paused: false
+};
+// Panel state (pending edits)
+const panelState = {
+activeIds: new Set()
+};
+function loadPrefs() {
+try {
+const raw = localStorage.getItem(PREFS_STORAGE_KEY);
+if (!raw) {
+return {
+showClock: false,
+background: { type: "default", value: null },
+glassStrength: 60
+};
+}
+const parsed = JSON.parse(raw);
+return {
+showClock: !!parsed.showClock,
+background:
+parsed.background && typeof parsed.background === "object"
+? {
+type: parsed.background.type || "default",
+value: parsed.background.value || null
+}
+: { type: "default", value: null },
+glassStrength:
+typeof parsed.glassStrength === "number" ? parsed.glassStrength : 60
+};
+} catch (e) {
+console.warn("Failed to read prefs", e);
+return {
+showClock: false,
+background: { type: "default", value: null },
+glassStrength: 60
+};
+}
+}
+let prefs = loadPrefs();
+function savePrefs() {
+try {
+localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(prefs));
+} catch (e) {
+console.warn("Failed to save prefs", e);
+}
+}
+function applyBackground(bg) {
+const body = document.body;
+if (!bg || bg.type === "default") {
+body.style.background = "var(--bg)";
+body.style.backgroundImage = "";
+body.style.backgroundSize = "";
+body.style.backgroundPosition = "";
+body.style.backgroundRepeat = "";
+return;
+}
+if (bg.type === "color" && bg.value) {
+body.style.backgroundImage = "";
+body.style.background = bg.value;
+return;
+}
+if (bg.type === "image" && bg.value) {
+body.style.background = "#000";
+body.style.backgroundImage = `url("${bg.value}")`;
+body.style.backgroundSize = "cover";
+body.style.backgroundPosition = "center center";
+body.style.backgroundRepeat = "no-repeat";
+}
+}
+function updateClockOnce() {
+if (!clockEl) return;
+const now = new Date();
+const opts = { hour: "numeric", minute: "2-digit" };
+clockEl.textContent = now.toLocaleTimeString([], opts);
+}
+function setClockEnabled(enabled) {
+if (!clockEl) return;
+if (enabled) {
+clockEl.style.display = "inline-flex";
+updateClockOnce();
+if (!clockInterval) {
+clockInterval = setInterval(updateClockOnce, 15000);
+}
+} else {
+clockEl.style.display = "none";
+if (clockInterval) {
+clearInterval(clockInterval);
+clockInterval = null;
+}
+}
+}
+function refreshBgPillActive() {
+bgPillButtons.forEach(btn => {
+const mode = btn.getAttribute("data-bg-mode");
+const val = btn.getAttribute("data-bg-value") || null;
+let active = false;
+if (!prefs || !prefs.background) {
+active = mode === "default";
+} else if (prefs.background.type === "default" && mode === "default") {
+active = true;
+} else if (prefs.background.type === "color" && mode === "color" && prefs.background.value === val) {
+active = true;
+}
+if (active) btn.classList.add("active");
+else btn.classList.remove("active");
+});
+}
+function getUserFeeds() {
+try {
+const raw = localStorage.getItem(CUSTOM_STORAGE_KEY);
+if (!raw) return [];
+const parsed = JSON.parse(raw);
+if (!Array.isArray(parsed)) return [];
+return parsed;
+} catch (e) {
+console.warn("Failed to read custom feeds", e);
+return [];
+}
+}
+function saveUserFeeds(feeds) {
+try {
+localStorage.setItem(CUSTOM_STORAGE_KEY, JSON.stringify(feeds));
+} catch (e) {
+console.warn("Failed to save custom feeds", e);
+}
+}
+function getActiveSourceIds() {
+try {
+const raw = localStorage.getItem(ACTIVE_STORAGE_KEY);
+if (!raw) {
+return BUILTIN_FEEDS.map(f => f.id);
+}
+const parsed = JSON.parse(raw);
+if (!Array.isArray(parsed)) return BUILTIN_FEEDS.map(f => f.id);
+return parsed;
+} catch (e) {
+console.warn("Failed to read active sources", e);
+return BUILTIN_FEEDS.map(f => f.id);
+}
+}
+function saveActiveSourceIds(ids) {
+try {
+localStorage.setItem(ACTIVE_STORAGE_KEY, JSON.stringify(ids));
+} catch (e) {
+console.warn("Failed to save active sources", e);
+}
+}
+function getActiveFeeds() {
+const allFeeds = BUILTIN_FEEDS.concat(getUserFeeds());
+const activeIds = new Set(getActiveSourceIds());
+return allFeeds.filter(feed => activeIds.has(feed.id));
+}
+function formatTime(dateStr) {
+const d = new Date(dateStr);
+if (isNaN(d)) return "";
+const diffSec = (Date.now() - d.getTime()) / 1000;
+if (diffSec < 60) return "just now";
+if (diffSec < 3600) return Math.floor(diffSec / 60) + " min ago";
+if (diffSec < 86400) return Math.floor(diffSec / 3600) + " h ago";
+if (diffSec < 86400 * 7) return Math.floor(diffSec / 86400) + " d ago";
+return d.toLocaleDateString(undefined, {
+year: "numeric",
+month: "short",
+day: "numeric"
+});
+}
+function updateSpeedFromSlider() {
+const idx = Math.max(
+0,
+Math.min(speedMultipliers.length - 1, parseInt(speedSlider.value, 10) || 0)
+);
+const multiplier = speedMultipliers[idx];
+tickerState.speed = tickerState.baseSpeed * multiplier;
+speedCaption.textContent = speedLabels[idx];
+}
+function updateGlassFromSlider() {
+const v = Math.max(0, Math.min(100, parseInt(glassSlider.value, 10) || 0));
+prefs.glassStrength = v;
+// Map 0..100 -> alpha 0.25..0.9 and blur 8..32px
+const alpha = 0.25 + (0.9 - 0.25) * (v / 100);
+const blur = 8 + (32 - 8) * (v / 100);
+document.documentElement.style.setProperty("--glass-alpha", alpha.toFixed(2));
+document.documentElement.style.setProperty("--glass-blur", blur.toFixed(1) + "px");
+let label = "Medium";
+if (v < 33) label = "Soft";
+else if (v > 66) label = "Strong";
+glassCaption.textContent = label;
+}
+function setupTickerLoop() {
+const groups = tickerTrack.querySelectorAll(".ticker-group");
+if (groups.length < 2) return;
+tickerState.groupWidth = groups[0].offsetWidth || 1;
+updateSpeedFromSlider();
+tickerState.offset = 0;
+tickerState.lastTs = null;
+if (!tickerState.running) {
+tickerState.running = true;
+requestAnimationFrame(tickerStep);
+}
+}
+function tickerStep(ts) {
+if (!tickerState.running) return;
+if (tickerState.lastTs == null) {
+tickerState.lastTs = ts;
+requestAnimationFrame(tickerStep);
+return;
+}
+if (tickerState.paused) {
+tickerState.lastTs = ts;
+requestAnimationFrame(tickerStep);
+return;
+}
+let dt = (ts - tickerState.lastTs) / 1000;
+if (dt > 0.08) dt = 0.08; // clamp at 80ms for smoother motion
+tickerState.lastTs = ts;
+tickerState.offset -= tickerState.speed * dt;
+if (-tickerState.offset >= tickerState.groupWidth) {
+tickerState.offset += tickerState.groupWidth;
+}
+tickerTrack.style.transform = `translate3d(${tickerState.offset}px, 0, 0)`;
+requestAnimationFrame(tickerStep);
+}
+async function loadFeeds() {
+const activeFeeds = getActiveFeeds();
+tickerState.running = false;
+tickerTrack.style.transform = "translate3d(0,0,0)";
+tickerTrack.innerHTML = "";
+if (!activeFeeds.length) {
+headingMeta.textContent = "No sources";
+tickerStatusMsg.textContent =
+"No sources selected. Open configuration and apply at least one.";
+tickerMetaRight.textContent = "";
+return;
+}
+headingMeta.textContent = "Fetching…";
+tickerStatusMsg.textContent = `Loading from ${activeFeeds.length} source(s)…`;
+tickerMetaRight.textContent = "";
+const results = await Promise.allSettled(
+activeFeeds.map(feed =>
+fetch(toApiUrl(feed.rss))
+.then(res => {
+if (!res.ok) throw new Error("HTTP " + res.status);
+return res.json();
+})
+.then(json => ({ feed, json }))
+)
+);
+const allItems = [];
+let successCount = 0;
+results.forEach(result => {
+if (result.status === "fulfilled") {
+successCount++;
+const { feed, json } = result.value;
+const items = json.items || [];
+items.forEach(item => {
+allItems.push({
+sourceId: feed.id,
+sourceLabel: feed.label,
+title: item.title || "Untitled",
+link: item.link || "#",
+description: item.description || "",
+pubDate: item.pubDate || item.isoDate || item.pubdate || ""
+});
+});
+} else {
+console.warn("Feed failed:", result.reason);
+}
+});
+if (!allItems.length) {
+headingMeta.textContent = "No items";
+tickerStatusMsg.textContent =
+"Sources loaded but returned no items.";
+tickerMetaRight.textContent = "";
+return;
+}
+allItems.sort((a, b) => {
+const ta = new Date(a.pubDate).getTime() || 0;
+const tb = new Date(b.pubDate).getTime() || 0;
+return tb - ta;
+});
+const itemsForTicker = allItems.slice(0, 60);
+headingMeta.textContent =
+`Updated • ${itemsForTicker.length} stories • ${successCount}/${activeFeeds.length} sources`;
+tickerStatusMsg.textContent = "Live headlines";
+tickerMetaRight.textContent = "Hover to pause • Tap to open";
+function buildGroup(items) {
+const group = document.createElement("div");
+group.className = "ticker-group";
+items.forEach(item => {
+const a = document.createElement("a");
+a.className = "ticker-item";
+a.href = item.link || "#";
+a.target = "_blank";
+a.rel = "noopener noreferrer";
+const sourceSpan = document.createElement("span");
+sourceSpan.className = "ticker-source";
+sourceSpan.textContent = item.sourceLabel;
+const divider = document.createElement("span");
+divider.className = "ticker-divider";
+divider.textContent = "•";
+const titleSpan = document.createElement("span");
+titleSpan.className = "ticker-title";
+titleSpan.textContent = item.title;
+const timeLabel = item.pubDate ? formatTime(item.pubDate) : "";
+const timeSpan = document.createElement("span");
+timeSpan.className = "ticker-time";
+timeSpan.textContent = timeLabel ? ` · ${timeLabel}` : "";
+a.appendChild(sourceSpan);
+a.appendChild(divider);
+a.appendChild(titleSpan);
+if (timeLabel) a.appendChild(timeSpan);
+group.appendChild(a);
+});
+return group;
+}
+const group1 = buildGroup(itemsForTicker);
+const group2 = group1.cloneNode(true);
+tickerTrack.appendChild(group1);
+tickerTrack.appendChild(group2);
+requestAnimationFrame(() => {
+setupTickerLoop();
+});
+}
+/* ----- Configuration panel rendering / logic ----- */
+function renderBuiltinsList() {
+builtinsListEl.innerHTML = "";
+BUILTIN_FEEDS.forEach(feed => {
+const li = document.createElement("li");
+const label = document.createElement("label");
+const cb = document.createElement("input");
+cb.type = "checkbox";
+cb.checked = panelState.activeIds.has(feed.id);
+cb.addEventListener("change", () => {
+if (cb.checked) panelState.activeIds.add(feed.id);
+else panelState.activeIds.delete(feed.id);
+});
+const span = document.createElement("span");
+span.className = "sources-url";
+span.textContent = feed.label;
+label.appendChild(cb);
+label.appendChild(span);
+li.appendChild(label);
+builtinsListEl.appendChild(li);
+});
+}
+function getUserFeedsSafe() {
+return getUserFeeds();
+}
+function renderCustomList() {
+const feeds = getUserFeedsSafe();
+customListEl.innerHTML = "";
+if (!feeds.length) {
+const li = document.createElement("li");
+li.textContent = "No saved URLs yet.";
+customListEl.appendChild(li);
+return;
+}
+feeds.forEach(feed => {
+const li = document.createElement("li");
+const label = document.createElement("label");
+const cb = document.createElement("input");
+cb.type = "checkbox";
+cb.checked = panelState.activeIds.has(feed.id);
+cb.addEventListener("change", () => {
+if (cb.checked) panelState.activeIds.add(feed.id);
+else panelState.activeIds.delete(feed.id);
+});
+const span = document.createElement("span");
+span.className = "sources-url";
+span.textContent = feed.label || feed.rss;
+label.appendChild(cb);
+label.appendChild(span);
+const btn = document.createElement("button");
+btn.className = "sources-remove";
+btn.textContent = "✕";
+btn.title = "Remove source";
+btn.addEventListener("click", () => {
+const updated = getUserFeedsSafe().filter(f => f.id !== feed.id);
+saveUserFeeds(updated);
+panelState.activeIds.delete(feed.id);
+renderCustomList();
+});
+li.appendChild(label);
+li.appendChild(btn);
+customListEl.appendChild(li);
+});
+}
+function openConfigPanel() {
+panelState.activeIds = new Set(getActiveSourceIds());
+renderBuiltinsList();
+renderCustomList();
+sourcesPanel.classList.add("visible");
+sourcesErrorEl.textContent = "";
+clockToggle.checked = !!prefs.showClock;
+// Only show remote URL string, not giant data: URLs
+if (
+prefs.background &&
+prefs.background.type === "image" &&
+prefs.background.value &&
+!String(prefs.background.value).startsWith("data:")
+) {
+bgImageInput.value = prefs.background.value;
+} else {
+bgImageInput.value = "";
+}
+glassSlider.value = String(
+typeof prefs.glassStrength === "number" ? prefs.glassStrength : 60
+);
+updateGlassFromSlider();
+refreshBgPillActive();
+}
+function closeConfigPanel() {
+sourcesPanel.classList.remove("visible");
+sourcesErrorEl.textContent = "";
+}
+function addCustomFeedFromInput() {
+sourcesErrorEl.textContent = "";
+const raw = (customUrlInput.value || "").trim();
+if (!raw) return;
+let label = raw;
+try {
+const u = new URL(raw);
+label = u.hostname.replace(/^www\./, "");
+} catch (e) {
+// not a strict URL, still fine
+}
+const feeds = getUserFeedsSafe();
+if (feeds.some(f => f.rss === raw)) {
+sourcesErrorEl.textContent = "That URL is already saved.";
+return;
+}
+const newFeed = {
+id: "u-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+label,
+rss: raw
+};
+feeds.push(newFeed);
+saveUserFeeds(feeds);
+panelState.activeIds.add(newFeed.id);
+customUrlInput.value = "";
+renderCustomList();
+}
+function applySources() {
+const ids = Array.from(panelState.activeIds);
+if (!ids.length) {
+const ok = confirm(
+"No sources selected. The ticker will be empty until you add some.\n\nApply anyway?"
+);
+if (!ok) return;
+}
+saveActiveSourceIds(ids);
+closeConfigPanel();
+loadFeeds();
+}
+document.addEventListener("DOMContentLoaded", () => {
+// Apply saved background, glass, and clock immediately
+applyBackground(prefs.background);
+glassSlider.value = String(
+typeof prefs.glassStrength === "number" ? prefs.glassStrength : 60
+);
+updateGlassFromSlider();
+setClockEnabled(prefs.showClock);
+// Initial ticker load
+loadFeeds();
+speedSlider.addEventListener("input", updateSpeedFromSlider);
+tickerShellEl.addEventListener("mouseenter", () => {
+tickerState.paused = true;
+});
+tickerShellEl.addEventListener("mouseleave", () => {
+tickerState.paused = false;
+});
+window.addEventListener("resize", () => {
+const groups = tickerTrack.querySelectorAll(".ticker-group");
+if (!groups.length) return;
+tickerState.groupWidth = groups[0].offsetWidth || 1;
+updateSpeedFromSlider();
+});
+// Config UI
+configButton.addEventListener("click", () => {
+if (sourcesPanel.classList.contains("visible")) {
+closeConfigPanel();
+} else {
+openConfigPanel();
+}
+});
+sourcesClose.addEventListener("click", closeConfigPanel);
+addUrlBtn.addEventListener("click", addCustomFeedFromInput);
+customUrlInput.addEventListener("keydown", (e) => {
+if (e.key === "Enter") {
+e.preventDefault();
+addCustomFeedFromInput();
+}
+});
+applySourcesBtn.addEventListener("click", applySources);
+// Background controls
+bgPillButtons.forEach(btn => {
+btn.addEventListener("click", () => {
+const mode = btn.getAttribute("data-bg-mode");
+const val = btn.getAttribute("data-bg-value") || null;
+if (mode === "default") {
+prefs.background = { type: "default", value: null };
+} else if (mode === "color") {
+prefs.background = { type: "color", value: val };
+}
+applyBackground(prefs.background);
+savePrefs();
+refreshBgPillActive();
+});
+});
+bgImageInput.addEventListener("change", () => {
+const url = bgImageInput.value.trim();
+if (url) {
+prefs.background = { type: "image", value: url };
+} else if (prefs.background.type === "image") {
+prefs.background = { type: "default", value: null };
+}
+applyBackground(prefs.background);
+savePrefs();
+refreshBgPillActive();
+});
+bgFileInput.addEventListener("change", () => {
+const file = bgFileInput.files && bgFileInput.files[0];
+if (!file) return;
+const reader = new FileReader();
+reader.onload = (e) => {
+const dataUrl = e.target.result;
+if (typeof dataUrl === "string") {
+prefs.background = { type: "image", value: dataUrl };
+applyBackground(prefs.background);
+savePrefs();
+bgImageInput.value = "";
+refreshBgPillActive();
+}
+};
+reader.readAsDataURL(file);
+});
+// Frosting slider
+glassSlider.addEventListener("input", () => {
+updateGlassFromSlider();
+savePrefs();
+});
+// Clock toggle
+clockToggle.addEventListener("change", () => {
+prefs.showClock = clockToggle.checked;
+savePrefs();
+setClockEnabled(prefs.showClock);
+});
+});
+</script>
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
